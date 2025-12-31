@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>MV-DCOS Checklist (6:30 Wake)</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; margin: 0; }
+    header { padding: 16px 20px; border-bottom: 1px solid rgba(127,127,127,.35); position: sticky; top: 0; backdrop-filter: blur(10px); background: rgba(255,255,255,.75); }
+    @media (prefers-color-scheme: dark) { header { background: rgba(0,0,0,.55); } }
+    main { padding: 18px 20px 28px; max-width: 980px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; font-size: 18px; }
+    .sub { opacity: .8; font-size: 13px; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+    .card { border: 1px solid rgba(127,127,127,.35); border-radius: 12px; padding: 14px; }
+    .card h2 { margin: 0 0 10px; font-size: 15px; }
+    .grid { display: grid; gap: 12px; grid-template-columns: 1fr; }
+    @media (min-width: 860px) { .grid { grid-template-columns: 1.2fr .8fr; } }
+    label { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 10px; }
+    label:hover { background: rgba(127,127,127,.10); }
+    input[type="checkbox"] { width: 18px; height: 18px; margin-top: 2px; }
+    .item-title { font-weight: 650; }
+    .item-meta { opacity: .75; font-size: 12px; margin-top: 2px; }
+    .pill { display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid rgba(127,127,127,.35); border-radius: 999px; }
+    select, button, input[type="date"] { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(127,127,127,.35); background: transparent; }
+    button { cursor: pointer; }
+    button:hover { filter: brightness(1.05); }
+    .muted { opacity: .75; }
+    .kpi { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+    .kpi .pill strong { font-variant-numeric: tabular-nums; }
+    .small { font-size: 12px; opacity: .75; }
+    .danger { color: #b00020; }
+    .ok { color: #0a7a2f; }
+    .divider { height: 1px; background: rgba(127,127,127,.35); margin: 12px 0; }
+    .notes { width: 100%; min-height: 90px; resize: vertical; border-radius: 10px; padding: 10px; border: 1px solid rgba(127,127,127,.35); background: transparent; font: inherit; }
+    .footer-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+    .right { margin-left: auto; }
+    .tight { line-height: 1.2; }
+  </style>
+
+  <link rel="manifest" href="manifest.json">
+  <script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js');
+    });
+  }
+  </script>
+
+</head>
+<body>
+  <header>
+    <div class="tight">
+      <h1>Minimum Viable DCOS Checklist</h1>
+      <div class="sub">Anchor: <strong>6:30 AM wake time (7 days/week)</strong>. Track daily execution and consistency.</div>
+    </div>
+    <div class="row">
+      <span class="pill">
+        <span>Day:</span>
+        <input id="datePicker" type="date" />
+      </span>
+      <span class="pill">
+        <span>Mode:</span>
+        <select id="mode">
+          <option value="office">Office day</option>
+          <option value="wfh">WFH day</option>
+          <option value="weekend">Weekend</option>
+        </select>
+      </span>
+      <button id="todayBtn" title="Jump to today">Today</button>
+      <button id="resetDayBtn" title="Clear checkmarks for this day">Reset day</button>
+      <button id="exportBtn" title="Download your data as JSON">Export</button>
+      <label class="pill" title="If enabled, prevents accidental changes">
+        <input id="lockToggle" type="checkbox" />
+        <span>Lock editing</span>
+      </label>
+    </div>
+
+    <div class="kpi" id="kpis"></div>
+    <div class="small muted" id="streakLine"></div>
+  
+    <div class="row" style="margin-top: 10px;">
+      <button id="enableNotifications" title="Enable notifications in this app">Enable DCOS Reminders</button>
+      <span class="small muted" id="notifStatus"></span>
+    </div>
+
+  </header>
+
+  <main>
+    <div class="grid">
+      <section class="card">
+        <h2>Daily checklist</h2>
+        <div class="small muted">Check items you completed. Items adjust by Mode. Data is saved locally in your browser.</div>
+        <div class="divider"></div>
+        <div id="checklist"></div>
+      </section>
+
+      <aside class="card">
+        <h2>Daily notes</h2>
+        <div class="small muted">Use this to capture sleep quality, energy dips, what broke, what worked.</div>
+        <div class="divider"></div>
+        <textarea id="notes" class="notes" placeholder="Example: Fell asleep at 11:20. Woke 1x at 3am. Afternoon crash mild. Coffee #2 skipped."></textarea>
+        <div class="divider"></div>
+
+        <h2>14-day diagnostic trigger</h2>
+        <div class="small muted">
+          After 10–14 days of consistency: if you still have persistent grogginess &gt;45 min, frequent night wakings, or an afternoon cognitive collapse,
+          you escalate to a targeted sleep repair protocol.
+        </div>
+        <div class="divider"></div>
+
+        <div class="footer-actions">
+          <button id="markAllBtn">Mark all (mode)</button>
+          <button id="unmarkAllBtn">Unmark all (mode)</button>
+          <span class="right small muted">Local-only; no network.</span>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+<script>
+(() => {
+  const STORAGE_KEY = "mvdcos_v1";
+  const $ = (id) => document.getElementById(id);
+
+  // Define checklist items
+  const ITEMS = {
+    base: [
+      { id: "wake_0630", title: "Wake at 6:30 AM", meta: "Anchor. No exceptions (including WFH/weekends)." },
+      { id: "water", title: "Water immediately on wake", meta: "Before coffee. Simple compliance." },
+      { id: "walk_light", title: "Morning walk + outdoor light (20 min)", meta: "6:35–6:55. No phone/audio." },
+      { id: "breakfast", title: "Breakfast (protein-forward)", meta: "Greek yogurt + nuts + controlled fruit; eggs optional." },
+      { id: "coffee_timing", title: "Coffee #1 only after ~7:10", meta: "Delay caffeine ~40 min after wake." },
+      { id: "no_scroll_am", title: "No morning doom scrolling", meta: "Protect attention ramp-up." },
+      { id: "lunch_protein", title: "Lunch includes protein", meta: "Avoid carb-only lunches." },
+      { id: "coffee_cutoff", title: "No caffeine after 1:00 PM", meta: "Protect REM and sleep onset." },
+      { id: "pm_walk", title: "Midday/afternoon walk (10–15 min)", meta: "Optional but high ROI; aim for it." },
+      { id: "shutdown_2100", title: "No intense content after 9:00 PM", meta: "No doom scrolling / high-stimulus content." },
+      { id: "bed_window", title: "In bed 10:30–11:00 PM", meta: "Scheduled, not vibes-based." }
+    ],
+    office: [
+      { id: "leave_0745", title: "Left by 7:45 AM", meta: "No rushing; system holds." },
+      { id: "office_deepwork_90", title: "Protected first 90 min at office (logs / initial access)", meta: "No email/meetings unless critical." },
+      { id: "coffee_2_before_1300", title: "Coffee #2 (if used) before 1 PM", meta: "Skip if not needed." }
+    ],
+    wfh: [
+      { id: "wfh_deepwork_90", title: "WFH deep thinking block (90 min)", meta: "Single problem. No Slack/email/inputs." },
+      { id: "wfh_coffee_max1", title: "WFH: 1 cup coffee max (optional)", meta: "Keep dependence down." }
+    ],
+    weekend: [
+      { id: "weekend_no_sleepin", title: "No sleeping in (still 6:30 AM)", meta: "Rest with naps, not circadian drift." },
+      { id: "nap_optional", title: "Nap (optional): 20–40 min before 3 PM", meta: "Use only if needed; don’t replace nighttime sleep." }
+    ]
+  };
+
+  // Load/store data
+  function loadAll() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || { days: {} }; }
+    catch { return { days: {} }; }
+  }
+  function saveAll(data) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  }
+  function isoDate(d) {
+    const tzOffset = d.getTimezoneOffset() * 60000;
+    return new Date(d - tzOffset).toISOString().slice(0,10);
+  }
+
+  // State
+  const state = {
+    all: loadAll(),
+    date: isoDate(new Date()),
+    mode: "office",
+    locked: false
+  };
+
+  // Ensure day record exists
+  function ensureDay(date) {
+    if (!state.all.days[date]) {
+      state.all.days[date] = { mode: state.mode, checks: {}, notes: "" };
+    }
+    // If mode changed, persist it
+    state.all.days[date].mode = state.mode;
+  }
+
+  // Get items by current mode
+  function currentItems() {
+    const mode = state.mode;
+    const list = [...ITEMS.base];
+    if (mode === "office") list.push(...ITEMS.office);
+    if (mode === "wfh") list.push(...ITEMS.wfh);
+    if (mode === "weekend") list.push(...ITEMS.weekend);
+    return list;
+  }
+
+  function renderChecklist() {
+    ensureDay(state.date);
+    const day = state.all.days[state.date];
+    const items = currentItems();
+    const container = $("checklist");
+    container.innerHTML = "";
+
+    items.forEach(item => {
+      const checked = !!day.checks[item.id];
+      const wrapper = document.createElement("label");
+      wrapper.className = "item";
+      wrapper.innerHTML = `
+        <input type="checkbox" ${checked ? "checked" : ""} ${state.locked ? "disabled" : ""} data-id="${item.id}" />
+        <div>
+          <div class="item-title">${item.title}</div>
+          <div class="item-meta">${item.meta}</div>
+        </div>
+      `;
+      container.appendChild(wrapper);
+    });
+
+    // Notes
+    $("notes").value = day.notes || "";
+    $("notes").disabled = state.locked;
+
+    // Listeners
+    container.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+      cb.addEventListener("change", (e) => {
+        if (state.locked) return;
+        const id = e.target.getAttribute("data-id");
+        day.checks[id] = e.target.checked;
+        saveAll(state.all);
+        renderKPIs();
+      });
+    });
+
+    $("notes").addEventListener("input", (e) => {
+      if (state.locked) return;
+      day.notes = e.target.value;
+      saveAll(state.all);
+    });
+
+    saveAll(state.all);
+    renderKPIs();
+  }
+
+  function countCompletion(date) {
+    const day = state.all.days[date];
+    if (!day) return { done: 0, total: 0, pct: 0 };
+    const mode = day.mode || "office";
+    const items = [...ITEMS.base, ...(mode === "office" ? ITEMS.office : mode === "wfh" ? ITEMS.wfh : ITEMS.weekend)];
+    let done = 0;
+    items.forEach(it => { if (day.checks && day.checks[it.id]) done++; });
+    const total = items.length;
+    const pct = total ? Math.round((done / total) * 100) : 0;
+    return { done, total, pct };
+  }
+
+  function renderKPIs() {
+    const { done, total, pct } = countCompletion(state.date);
+
+    // Streak: consecutive days with wake_0630 checked
+    const dates = Object.keys(state.all.days).sort();
+    let streak = 0;
+    let cursor = new Date(state.date + "T00:00:00");
+    for (;;) {
+      const d = isoDate(cursor);
+      const day = state.all.days[d];
+      if (day && day.checks && day.checks["wake_0630"]) streak++;
+      else break;
+      cursor.setDate(cursor.getDate() - 1);
+    }
+
+    // 14-day adherence (wake_0630 + walk_light + coffee_cutoff)
+    const metricIds = ["wake_0630", "walk_light", "coffee_cutoff"];
+    let metDays = 0;
+    let windowDays = 0;
+    const start = new Date(state.date + "T00:00:00");
+    start.setDate(start.getDate() - 13);
+    for (let i = 0; i < 14; i++) {
+      const d = new Date(start);
+      d.setDate(start.getDate() + i);
+      const key = isoDate(d);
+      const day = state.all.days[key];
+      if (!day) continue;
+      windowDays++;
+      const ok = metricIds.every(id => day.checks && day.checks[id]);
+      if (ok) metDays++;
+    }
+
+    const kpis = $("kpis");
+    kpis.innerHTML = `
+      <span class="pill"><strong>${done}</strong>/<strong>${total}</strong>&nbsp;done (${pct}%)</span>
+      <span class="pill"><strong>${streak}</strong>&nbsp;day wake-time streak</span>
+      <span class="pill"><strong>${metDays}</strong>/<strong>${windowDays || 0}</strong>&nbsp;days hit core triad (last 14)</span>
+    `;
+
+    const streakLine = $("streakLine");
+    const status =
+      streak >= 14 ? `<span class="ok">On track.</span>` :
+      streak >= 7 ? `<span class="ok">Stabilizing.</span>` :
+      `<span class="danger">Unstable. Your brain is paying interest.</span>`;
+    streakLine.innerHTML = `Status: ${status} Core triad = wake 6:30 + walk + no caffeine after 1 PM.`;
+  }
+
+  function setDate(dateStr) {
+    state.date = dateStr;
+    $("datePicker").value = dateStr;
+
+    // Default mode from saved day if present
+    const day = state.all.days[dateStr];
+    if (day && day.mode) {
+      state.mode = day.mode;
+      $("mode").value = day.mode;
+    }
+    renderChecklist();
+  }
+
+  function setMode(mode) {
+    state.mode = mode;
+    ensureDay(state.date);
+    state.all.days[state.date].mode = mode;
+    saveAll(state.all);
+    renderChecklist();
+  }
+
+  function resetDay() {
+    ensureDay(state.date);
+    state.all.days[state.date].checks = {};
+    state.all.days[state.date].notes = "";
+    saveAll(state.all);
+    renderChecklist();
+  }
+
+  function markAll() {
+    if (state.locked) return;
+    ensureDay(state.date);
+    const items = currentItems();
+    const day = state.all.days[state.date];
+    items.forEach(it => day.checks[it.id] = true);
+    saveAll(state.all);
+    renderChecklist();
+  }
+
+  function unmarkAll() {
+    if (state.locked) return;
+    ensureDay(state.date);
+    const items = currentItems();
+    const day = state.all.days[state.date];
+    items.forEach(it => day.checks[it.id] = false);
+    saveAll(state.all);
+    renderChecklist();
+  }
+
+  function exportData() {
+    const blob = new Blob([JSON.stringify(state.all, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "mvdcos-data.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(a.href);
+  }
+
+  // Init controls
+  $("datePicker").value = state.date;
+  $("mode").value = state.mode;
+
+  $("datePicker").addEventListener("change", (e) => setDate(e.target.value));
+  $("mode").addEventListener("change", (e) => setMode(e.target.value));
+  $("todayBtn").addEventListener("click", () => setDate(isoDate(new Date())));
+  $("resetDayBtn").addEventListener("click", resetDay);
+  $("markAllBtn").addEventListener("click", markAll);
+  $("unmarkAllBtn").addEventListener("click", unmarkAll);
+  $("exportBtn").addEventListener("click", exportData);
+
+  $("lockToggle").addEventListener("change", (e) => {
+    state.locked = e.target.checked;
+    renderChecklist();
+  });
+
+  // First render
+  setDate(state.date);
+})();
+</script>
+
+<script>
+/**
+ * PWA reminder behavior (HTML-only ceiling):
+ * - iOS will NOT reliably run scheduled timers in the background.
+ * - This fires reminders when the app is opened or brought to foreground.
+ */
+const REMINDERS = [
+  { id: 'walk', h: 6, m: 35, text: 'Morning walk done?' },
+  { id: 'breakfast', h: 7, m: 10, text: 'Breakfast completed?' },
+  { id: 'coffee_cutoff', h: 13, m: 0, text: 'Caffeine cutoff check (no caffeine after 1 PM).' },
+  { id: 'shutdown', h: 21, m: 0, text: 'Screens off. Protect sleep.' },
+  { id: 'bed', h: 22, m: 30, text: 'In bed window now (10:30–11:00).' }
+];
+
+function setNotifStatus(msg) {
+  const el = document.getElementById('notifStatus');
+  if (el) el.textContent = msg || '';
+}
+
+function todayKey() {
+  return new Date().toISOString().slice(0,10);
+}
+
+function checkReminders() {
+  if (!('Notification' in window)) {
+    setNotifStatus('Notifications not supported in this browser.');
+    return;
+  }
+  if (Notification.permission !== 'granted') {
+    setNotifStatus('Notifications: not enabled.');
+    return;
+  }
+  setNotifStatus('Notifications: enabled.');
+
+  const now = new Date();
+  const day = todayKey();
+
+  for (const r of REMINDERS) {
+    const sentKey = `${day}_reminder_${r.id}`;
+    if (localStorage.getItem(sentKey)) continue;
+
+    const target = new Date();
+    target.setHours(r.h, r.m, 0, 0);
+
+    if (now >= target) {
+      try {
+        new Notification('DCOS Check', { body: r.text });
+        localStorage.setItem(sentKey, 'sent');
+      } catch (e) {
+        // Some platforms may throw if notifications are blocked
+        console.warn('Notification failed:', e);
+      }
+    }
+  }
+}
+
+async function enableNotifications() {
+  if (!('Notification' in window)) {
+    alert('Notifications are not supported in this browser.');
+    return;
+  }
+  const perm = await Notification.requestPermission();
+  if (perm === 'granted') {
+    alert('Notifications enabled. Reminders will trigger when you open this app.');
+    checkReminders();
+  } else {
+    alert('Notifications not enabled.');
+    setNotifStatus('Notifications: not enabled.');
+  }
+}
+
+window.addEventListener('load', () => {
+  const btn = document.getElementById('enableNotifications');
+  if (btn) btn.addEventListener('click', enableNotifications);
+  // Run once on load
+  checkReminders();
+});
+
+// Re-check when app returns to foreground
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') checkReminders();
+});
+</script>
+
+</body>
+</html>
